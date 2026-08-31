@@ -1,0 +1,1112 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>图纸云服务推广实施甘特图</title>
+    <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
+    <style>
+        * {box-sizing: border-box;margin:0;padding:0;font-family:"Microsoft Yahei",sans-serif;}
+        body {padding:16px;background:#f5f7fa;}
+        h2 {margin-bottom:12px;color:#222;}
+        .toolbar{margin-bottom:12px;display:flex;gap:12px;align-items:center;flex-wrap:wrap;}
+        select,button{padding:6px 10px;font-size:13px;border:1px solid #ccc;border-radius:4px;}
+        button{background:#2b7bce;color:#fff;border:none;cursor:pointer;}
+        button:hover{background:#2267ad;}
+        .container {background:#fff;border-radius:8px;box-shadow:0 1px 4px #0002;padding:16px;}
+        .gantt-wrap {overflow-x:auto;position:relative;}
+        .tip-box {
+            position:absolute;background:#222;color:#fff;padding:10px 12px;
+            border-radius:6px;font-size:12px;max-width:480px;z-index:9999;
+            pointer-events:none;opacity:0;transition:opacity 0.2s;white-space:pre-line;
+        }
+        .gantt-header {display:flex;height:36px;border-bottom:1px solid #999;align-items:center;}
+        .label-col {width:340px;min-width:340px;border-right:1px solid #ddd;padding:0 8px;font-size:13px;flex-shrink:0;}
+        .time-cell {text-align:center;font-size:12px;color:#555;border-right:1px solid #eee;}
+
+        /* 行样式 */
+        .gantt-row {display:flex;min-height:64px;border-bottom:1px solid #eee;align-items:center;position:relative;}
+        .corp-group-row{
+            background:#dddddd;
+            font-weight:bold;
+            min-height:42px;
+        }
+        .row-label {width:340px;min-width:340px;border-right:1px solid #ddd;padding:4px 8px;font-size:12px;line-height:1.4;flex-shrink:0;}
+        .mine-indent{
+            padding-left:22px !important;
+        }
+        .bar-area {position:relative;height:64px;overflow:hidden;flex:1;}
+
+        /*负责人底色*/
+        .bg-zhang {background:#e6f0ff;}
+        .bg-li {background:#fff8e6;}
+        .bg-ma {background:#e8f8e8;}
+
+        /* 百分比总进度条 */
+        .progress-wrap{position:absolute;height:10px;top:4px;left:0;width:100%;display:flex;align-items:center;z-index:3;}
+        .progress-bg{height:10px;background:#cccccc;flex:1;border-radius:4px;overflow:hidden;}
+        .progress-done{height:10px;background:#2b7bce;border-radius:4px;}
+        .progress-text{margin-left:6px;font-size:10px;color:#333;white-space:nowrap;}
+
+        /* 三段业务进度条样式，百分比定位 */
+        .seg-bar {
+            position:absolute;height:28px;top:26px;color:#fff;font-size:10px;
+            display:flex;align-items:center;padding-left:4px;overflow:hidden;white-space:nowrap;
+            z-index:2;
+        }
+        .seg1 {background:#73a8e8;} /*培训期 浅蓝*/
+        .seg2 {background:#3076c9;} /*一阶段实施 深蓝*/
+        .seg3 {background:#f28c38;} /*二阶段 橙色*/
+
+        /*月份垂直辅助线 百分比定位 */
+        .month-grid-line{
+            position:absolute;
+            top:0;
+            bottom:0;
+            width:1px;
+            background:#e2e6ec;
+            z-index:1;
+        }
+
+        /* ==========编辑弹窗样式========== */
+        .modal-mask{
+            position:fixed;inset:0;background:rgba(0,0,0,0.4);z-index:10000;display:none;overflow:auto;padding:20px;
+        }
+        .modal-box{
+            background:#fff;border-radius:8px;max-width:1600px;margin:0 auto;padding:16px;
+        }
+        .modal-toolbar{display:flex;gap:10px;margin-bottom:12px;flex-wrap:wrap;}
+        .table-wrap{overflow-x:auto;max-height:70vh;}
+        table.edit-table{border-collapse:collapse;width:100%;font-size:12px;}
+        .edit-table th,.edit-table td{
+            border:1px solid #ccc;padding:6px 4px;
+        }
+        .edit-table input{width:100%;border:1px solid #bbb;padding:4px;font-size:12px;}
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h2>图纸云服务推广实施甘特图</h2>
+        <div id="syncStatus" style="margin-bottom:8px;padding:6px 12px;background:#e8f4fd;border:1px solid #b8d8e8;border-radius:4px;font-size:12px;color:#2b7bce;display:flex;justify-content:space-between;align-items:center;">
+            <span id="syncText">数据同步中...</span>
+            <button id="btnForceRefresh" style="padding:3px 10px;font-size:11px;background:#2b7bce;color:#fff;border:none;border-radius:3px;cursor:pointer;">立即刷新</button>
+        </div>
+        <div class="toolbar">
+            <div>
+                <label>二级企业筛选：</label>
+                <select id="selCorp">
+                    <option value="">全部二级企业</option>
+                </select>
+            </div>
+            <div>
+                <label>负责人筛选：</label>
+                <select id="selLeader">
+                    <option value="">全部负责人</option>
+                </select>
+            </div>
+            <button id="btnReset">重置筛选</button>
+            <button id="btnExport">导出当前视图PNG图片</button>
+            <button id="btnOpenEdit">打开数据编辑面板</button>
+            <div style="margin-left:20px;font-size:12px;display:flex;gap:14px;align-items:center;">
+                <span><span style="display:inline-block;width:14px;height:14px;background:#e6f0ff;border:1px solid #ccc;"></span> 张古强组</span>
+                <span><span style="display:inline-block;width:14px;height:14px;background:#fff8e6;border:1px solid #ccc;"></span> 李峥组</span>
+                <span><span style="display:inline-block;width:14px;height:14px;background:#e8f8e8;border:1px solid #ccc;"></span> 马宇枭组</span>
+            </div>
+        </div>
+        <div class="gantt-wrap" id="ganttWrap">
+            <div class="tip-box" id="tooltip"></div>
+            <div id="ganttContent"></div>
+        </div>
+    </div>
+
+    <!-- 数据编辑弹窗 -->
+    <div class="modal-mask" id="modalMask">
+        <div class="modal-box">
+            <h3>数据编辑面板（修改单元格后点击【应用修改到甘特图】｜完成进度留空则自动按日期计算）</h3>
+            <div class="modal-toolbar">
+                <button id="btnApply">应用修改到甘特图</button>
+                <button id="btnResetData">重置原始数据</button>
+                <button id="btnDownloadJson">导出当前表格JSON备份</button>
+                <button id="btnCloseModal">关闭面板</button>
+            </div>
+            <div class="table-wrap">
+                <table class="edit-table" id="editTable">
+                    <thead>
+                        <tr>
+                            <th>二级企业</th>
+                            <th>三级矿山</th>
+                            <th>地理位置</th>
+                            <th>负责人</th>
+                            <th>团队人员</th>
+                            <th>一阶段起始时间</th>
+                            <th>一阶段培训结束时间</th>
+                            <th>一阶段总体结束时间</th>
+                            <th>二阶段起始时间</th>
+                            <th>二阶段结束时间</th>
+                            <th>完成进度%（手动0‑100）</th>
+                        </tr>
+                    </thead>
+                    <tbody id="editTbody"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+<script>
+// ==========业务原始数据，新增manuallyPercent手动完成进度字段，空=自动计算==========
+const originProjectData = [
+    {
+        "secondCorp":"3-平朔集团",
+        "mine":"下梨园煤业",
+        "location":"山西省朔州市平鲁区",
+        "leader":"张古强",
+        "team":"王鹏、史尧刚",
+        "p1Start":"2026.9.15",
+        "p1TrainEnd":"2026.9.23",
+        "p1End":"2026.11.15",
+        "p2Start":"2026.11.16",
+        "p2End":"2026.12.30",
+        "manuallyPercent":""
+    },
+    {
+        "secondCorp":"3-平朔集团",
+        "mine":"小回沟煤业",
+        "location":"山西省太原市清徐县",
+        "leader":"",
+        "team":"",
+        "p1Start":"",
+        "p1TrainEnd":"",
+        "p1End":"",
+        "p2Start":"",
+        "p2End":"",
+        "manuallyPercent":""
+    },
+    {
+        "secondCorp":"2-华晋集团",
+        "mine":"里必煤矿",
+        "location":"山西沁水县",
+        "leader":"李峥",
+        "team":"王佳雨",
+        "p1Start":"2026.9.14",
+        "p1TrainEnd":"2026.9.22",
+        "p1End":"2026.11.2",
+        "p2Start":"2026.11.3",
+        "p2End":"2026.12.18",
+        "manuallyPercent":""
+    },
+    {
+        "secondCorp":"2-华利公司",
+        "mine":"裕丰煤业",
+        "location":"山西省临汾市乡宁县",
+        "leader":"马宇枭",
+        "team":"张宇航",
+        "p1Start":"2026.9.7",
+        "p1TrainEnd":"2026.9.13",
+        "p1End":"2026.11.7",
+        "p2Start":"2026.11.8",
+        "p2End":"2027.1.8",
+        "manuallyPercent":""
+    },
+    {
+        "secondCorp":"2-华利公司",
+        "mine":"高家庄煤矿",
+        "location":"山西省吕梁市中阳县",
+        "leader":"",
+        "team":"",
+        "p1Start":"",
+        "p1TrainEnd":"",
+        "p1End":"",
+        "p2Start":"",
+        "p2End":"",
+        "manuallyPercent":""
+    },
+    {
+        "secondCorp":"2-华利公司",
+        "mine":"合盛煤业",
+        "location":"山西省晋中市灵石县",
+        "leader":"",
+        "team":"",
+        "p1Start":"",
+        "p1TrainEnd":"",
+        "p1End":"",
+        "p2Start":"",
+        "p2End":"",
+        "manuallyPercent":""
+    },
+    {
+        "secondCorp":"2-华利公司",
+        "mine":"铁新煤业",
+        "location":"山西省晋中市灵石县",
+        "leader":"",
+        "team":"",
+        "p1Start":"",
+        "p1TrainEnd":"",
+        "p1End":"",
+        "p2Start":"",
+        "p2End":"",
+        "manuallyPercent":""
+    },
+    {
+        "secondCorp":"2-华利公司",
+        "mine":"吉郎德露天煤矿",
+        "location":"新疆哈密市巴里坤县",
+        "leader":"张古强",
+        "team":"王鹏、史尧刚",
+        "p1Start":"2026.8.28",
+        "p1TrainEnd":"2026.9.5",
+        "p1End":"2026.10.28",
+        "p2Start":"2026.10.29",
+        "p2End":"2026.12.15",
+        "manuallyPercent":""
+    },
+    {
+        "secondCorp":"2-华利公司",
+        "mine":"别斯库都克露天煤矿",
+        "location":"新疆哈密市巴里坤县",
+        "leader":"",
+        "team":"",
+        "p1Start":"",
+        "p1TrainEnd":"",
+        "p1End":"",
+        "p2Start":"",
+        "p2End":"",
+        "manuallyPercent":""
+    },
+    {
+        "secondCorp":"1-大屯公司",
+        "mine":"姚桥煤矿",
+        "location":"江苏省徐州市沛县",
+        "leader":"李峥",
+        "team":"王佳雨",
+        "p1Start":"2026.8.31",
+        "p1TrainEnd":"2026.9.7",
+        "p1End":"2026.10.31",
+        "p2Start":"2026.11.1",
+        "p2End":"2026.12.15",
+        "manuallyPercent":""
+    },
+    {
+        "secondCorp":"1-大屯公司",
+        "mine":"孔庄煤矿",
+        "location":"江苏省徐州市沛县",
+        "leader":"",
+        "team":"",
+        "p1Start":"",
+        "p1TrainEnd":"",
+        "p1End":"",
+        "p2Start":"",
+        "p2End":"",
+        "manuallyPercent":""
+    },
+    {
+        "secondCorp":"1-大屯公司",
+        "mine":"徐庄煤矿",
+        "location":"江苏省徐州市沛县",
+        "leader":"",
+        "team":"",
+        "p1Start":"",
+        "p1TrainEnd":"",
+        "p1End":"",
+        "p2Start":"",
+        "p2End":"",
+        "manuallyPercent":""
+    },
+    {
+        "secondCorp":"1-大屯公司",
+        "mine":"106煤矿",
+        "location":"新疆呼图壁县",
+        "leader":"张古强",
+        "team":"王鹏、史尧刚",
+        "p1Start":"2026.8.28",
+        "p1TrainEnd":"2026.9.5",
+        "p1End":"2026.10.28",
+        "p2Start":"2026.10.29",
+        "p2End":"2026.12.15",
+        "manuallyPercent":""
+    },
+    {
+        "secondCorp":"1-大屯公司",
+        "mine":"苇子沟煤矿",
+        "location":"新疆呼图壁县",
+        "leader":"",
+        "team":"",
+        "p1Start":"",
+        "p1TrainEnd":"",
+        "p1End":"",
+        "p2Start":"",
+        "p2End":"",
+        "manuallyPercent":""
+    },
+    {
+        "secondCorp":"3-内蒙古公司",
+        "mine":"芒来露天矿",
+        "location":"芒来露天矿",
+        "leader":"李峥",
+        "team":"王佳雨",
+        "p1Start":"2026.10.12",
+        "p1TrainEnd":"2026.10.19",
+        "p1End":"2026.11.27",
+        "p2Start":"2026.11.28",
+        "p2End":"2027.1.15",
+        "manuallyPercent":""
+    },
+    {
+        "secondCorp":"1-新疆公司",
+        "mine":"皮里青露天矿",
+        "location":"伊犁州伊宁县",
+        "leader":"张古强",
+        "team":"王鹏、史尧刚",
+        "p1Start":"2026.8.28",
+        "p1TrainEnd":"2026.9.5",
+        "p1End":"2026.10.28",
+        "p2Start":"2026.10.29",
+        "p2End":"2026.12.15",
+        "manuallyPercent":""
+    },
+    {
+        "secondCorp":"1-新疆公司",
+        "mine":"大南湖7号煤矿",
+        "location":"新疆哈密市伊州区",
+        "leader":"",
+        "team":"",
+        "p1Start":"",
+        "p1TrainEnd":"",
+        "p1End":"",
+        "p2Start":"",
+        "p2End":"",
+        "manuallyPercent":""
+    },
+    {
+        "secondCorp":"1-新疆公司",
+        "mine":"条湖一矿",
+        "location":"新疆哈密市巴里坤哈萨克自治县",
+        "leader":"",
+        "team":"",
+        "p1Start":"",
+        "p1TrainEnd":"",
+        "p1End":"",
+        "p2Start":"",
+        "p2End":"",
+        "manuallyPercent":""
+    },
+    {
+        "secondCorp":"1-山西公司",
+        "mine":"黄家沟煤矿",
+        "location":"山西临县",
+        "leader":"马宇枭",
+        "team":"张宇航",
+        "p1Start":"2026.8.27",
+        "p1TrainEnd":"2026.9.5",
+        "p1End":"2026.10.27",
+        "p2Start":"2026.10.28",
+        "p2End":"2026.12.31",
+        "manuallyPercent":""
+    },
+    {
+        "secondCorp":"1-山西公司",
+        "mine":"苏村煤矿",
+        "location":"山西省吕梁市中阳县",
+        "leader":"",
+        "team":"",
+        "p1Start":"",
+        "p1TrainEnd":"",
+        "p1End":"",
+        "p2Start":"",
+        "p2End":"",
+        "manuallyPercent":""
+    },
+    {
+        "secondCorp":"1-山西公司",
+        "mine":"白羊岭煤矿",
+        "location":"山西省昔阳县",
+        "leader":"",
+        "team":"",
+        "p1Start":"",
+        "p1TrainEnd":"",
+        "p1End":"",
+        "p2Start":"",
+        "p2End":"",
+        "manuallyPercent":""
+    },
+    {
+        "secondCorp":"1-山西公司",
+        "mine":"原相煤矿",
+        "location":"山西省古交市",
+        "leader":"",
+        "team":"",
+        "p1Start":"",
+        "p1TrainEnd":"",
+        "p1End":"",
+        "p2Start":"",
+        "p2End":"",
+        "manuallyPercent":""
+    },
+    {
+        "secondCorp":"1-山西公司",
+        "mine":"黄岩汇煤矿",
+        "location":"山西省昔阳县",
+        "leader":"",
+        "team":"",
+        "p1Start":"",
+        "p1TrainEnd":"",
+        "p1End":"",
+        "p2Start":"",
+        "p2End":"",
+        "manuallyPercent":""
+    },
+    {
+        "secondCorp":"1-山西公司",
+        "mine":"南山煤矿",
+        "location":"山西省吕梁市中阳县",
+        "leader":"",
+        "team":"",
+        "p1Start":"",
+        "p1TrainEnd":"",
+        "p1End":"",
+        "p2Start":"",
+        "p2End":"",
+        "manuallyPercent":""
+    },
+    {
+        "secondCorp":"1-山西公司",
+        "mine":"峁底煤矿",
+        "location":"山西兴县",
+        "leader":"",
+        "team":"",
+        "p1Start":"",
+        "p1TrainEnd":"",
+        "p1End":"",
+        "p2Start":"",
+        "p2End":"",
+        "manuallyPercent":""
+    },
+    {
+        "secondCorp":"1-山西公司",
+        "mine":"关家崖煤矿",
+        "location":"山西兴县",
+        "leader":"",
+        "team":"",
+        "p1Start":"",
+        "p1TrainEnd":"",
+        "p1End":"",
+        "p2Start":"",
+        "p2End":"",
+        "manuallyPercent":""
+    },
+    {
+        "secondCorp":"1-山西公司",
+        "mine":"车家庄煤矿",
+        "location":"山西兴县",
+        "leader":"",
+        "team":"",
+        "p1Start":"",
+        "p1TrainEnd":"",
+        "p1End":"",
+        "p2Start":"",
+        "p2End":"",
+        "manuallyPercent":""
+    },
+    {
+        "secondCorp":"3-中天合创公司",
+        "mine":"葫芦素煤矿",
+        "location":"内蒙古自治区鄂尔多斯市乌审旗",
+        "leader":"马宇枭",
+        "team":"张宇航",
+        "p1Start":"2026.9.14",
+        "p1TrainEnd":"2026.9.22",
+        "p1End":"2026.11.14",
+        "p2Start":"2026.11.15",
+        "p2End":"2027.1.15",
+        "manuallyPercent":""
+    },
+    {
+        "secondCorp":"3-中天合创公司",
+        "mine":"门克庆煤矿",
+        "location":"内蒙古自治区鄂尔多斯市乌审旗",
+        "leader":"",
+        "team":"",
+        "p1Start":"",
+        "p1TrainEnd":"",
+        "p1End":"",
+        "p2Start":"",
+        "p2End":"",
+        "manuallyPercent":""
+    },
+    {
+        "secondCorp":"4-资源发展集团",
+        "mine":"东坡矿",
+        "location":"山西朔州",
+        "leader":"张古强",
+        "team":"王鹏、史尧刚",
+        "p1Start":"2026.10.12",
+        "p1TrainEnd":"2026.10.22",
+        "p1End":"2026.12.12",
+        "p2Start":"2026.12.13",
+        "p2End":"2027.1.28",
+        "manuallyPercent":""
+    },
+    {
+        "secondCorp":"4-资源发展集团",
+        "mine":"唐山沟矿",
+        "location":"山西大同",
+        "leader":"",
+        "team":"",
+        "p1Start":"",
+        "p1TrainEnd":"",
+        "p1End":"",
+        "p2Start":"",
+        "p2End":"",
+        "manuallyPercent":""
+    },
+    {
+        "secondCorp":"4-资源发展集团",
+        "mine":"塔山矿",
+        "location":"山西大同",
+        "leader":"",
+        "team":"",
+        "p1Start":"",
+        "p1TrainEnd":"",
+        "p1End":"",
+        "p2Start":"",
+        "p2End":"",
+        "manuallyPercent":""
+    },
+    {
+        "secondCorp":"4-资源发展集团",
+        "mine":"新登矿",
+        "location":"河南郑州",
+        "leader":"",
+        "team":"",
+        "p1Start":"",
+        "p1TrainEnd":"",
+        "p1End":"",
+        "p2Start":"",
+        "p2End":"",
+        "manuallyPercent":""
+    },
+    {
+        "secondCorp":"4-资源发展集团",
+        "mine":"王行庄矿",
+        "location":"河南郑州",
+        "leader":"",
+        "team":"",
+        "p1Start":"",
+        "p1TrainEnd":"",
+        "p1End":"",
+        "p2Start":"",
+        "p2End":"",
+        "manuallyPercent":""
+    },
+    {
+        "secondCorp":"2-华昱公司",
+        "mine":"国强矿",
+        "location":"朔州市平鲁区",
+        "leader":"张古强",
+        "team":"王鹏、史尧刚",
+        "p1Start":"2026.9.7",
+        "p1TrainEnd":"2026.9.14",
+        "p1End":"2026.11.7",
+        "p2Start":"2026.11.8",
+        "p2End":"2026.12.23",
+        "manuallyPercent":""
+    },
+    {
+        "secondCorp":"2-华昱公司",
+        "mine":"五家沟矿",
+        "location":"山西省朔州市山阴县",
+        "leader":"",
+        "team":"",
+        "p1Start":"",
+        "p1TrainEnd":"",
+        "p1End":"",
+        "p2Start":"",
+        "p2End":"",
+        "manuallyPercent":""
+    },
+    {
+        "secondCorp":"2-华昱公司",
+        "mine":"白芦矿",
+        "location":"山西省朔州市",
+        "leader":"",
+        "team":"",
+        "p1Start":"",
+        "p1TrainEnd":"",
+        "p1End":"",
+        "p2Start":"",
+        "p2End":"",
+        "manuallyPercent":""
+    },
+    {
+        "secondCorp":"2-华昱公司",
+        "mine":"水泉矿",
+        "location":"山西省朔州市山阴县",
+        "leader":"",
+        "team":"",
+        "p1Start":"",
+        "p1TrainEnd":"",
+        "p1End":"",
+        "p2Start":"",
+        "p2End":"",
+        "manuallyPercent":""
+    },
+    {
+        "secondCorp":"2-华昱公司",
+        "mine":"国兴矿",
+        "location":"山西朔州平鲁区",
+        "leader":"",
+        "team":"",
+        "p1Start":"",
+        "p1TrainEnd":"",
+        "p1End":"",
+        "p2Start":"",
+        "p2End":"",
+        "manuallyPercent":""
+    },
+    {
+        "secondCorp":"2-华昱公司",
+        "mine":"元宝湾矿",
+        "location":"山西省朔州市山阴县",
+        "leader":"",
+        "team":"",
+        "p1Start":"",
+        "p1TrainEnd":"",
+        "p1End":"",
+        "p2Start":"",
+        "p2End":"",
+        "manuallyPercent":""
+    }
+];
+
+// 运行时可修改数据副本
+let projectData = JSON.parse(JSON.stringify(originProjectData));
+
+const tooltipDom = document.getElementById("tooltip");
+const selCorp = document.getElementById("selCorp");
+const selLeader = document.getElementById("selLeader");
+const btnReset = document.getElementById("btnReset");
+const btnExport = document.getElementById("btnExport");
+const btnOpenEdit = document.getElementById("btnOpenEdit");
+const modalMask = document.getElementById("modalMask");
+const editTbody = document.getElementById("editTbody");
+const btnApply = document.getElementById("btnApply");
+const btnResetData = document.getElementById("btnResetData");
+const btnDownloadJson = document.getElementById("btnDownloadJson");
+const btnCloseModal = document.getElementById("btnCloseModal");
+
+function parseDate(s){
+    if(!s) return null;
+    const arr = s.split(".").map(Number);
+    return new Date(arr[0],arr[1]-1,arr[2]);
+}
+
+// 获取当月天数
+function getMonthDayCount(y,m){
+    return new Date(y,m,0).getDate();
+}
+
+// 日期相差天数
+function dayDiff(d1,d2){
+    const oneDay = 24*60*60*1000;
+    return Math.round((d2.getTime()-d1.getTime())/oneDay);
+}
+
+// 初始化下拉选项
+function initSelectOptions(){
+    const corps = [...new Set(projectData.map(i=>i.secondCorp).filter(Boolean))];
+    const leaders = [...new Set(projectData.map(i=>i.leader).filter(Boolean))];
+    selCorp.innerHTML = `<option value="">全部二级企业</option>`;
+    selLeader.innerHTML = `<option value="">全部负责人</option>`;
+    corps.forEach(c=>selCorp.innerHTML += `<option value="${c}">${c}</option>`);
+    leaders.forEach(l=>selLeader.innerHTML += `<option value="${l}">${l}</option>`);
+}
+
+//筛选
+function getFilteredData(){
+    const corpVal = selCorp.value;
+    const leaderVal = selLeader.value;
+    return projectData.filter(item=>{
+        let ok = true;
+        if(corpVal) ok = ok && item.secondCorp === corpVal;
+        if(leaderVal) ok = ok && (item.leader===leaderVal || item.leader==="");
+        return ok;
+    })
+}
+
+/**
+ * 模拟Excel合并单元格向下继承
+ */
+function applyGroupMerge(data){
+    const res = [];
+    let lastCorp = null;
+    let groupMerge = null;
+    for(const row of data){
+        if(lastCorp !== row.secondCorp){
+            lastCorp = row.secondCorp;
+            groupMerge = null;
+        }
+        if(row.leader && row.team && row.p1Start && row.p1TrainEnd && row.p1End && row.p2Start && row.p2End){
+            groupMerge = {
+                leader: row.leader,
+                team: row.team,
+                p1Start:row.p1Start,
+                p1TrainEnd:row.p1TrainEnd,
+                p1End:row.p1End,
+                p2Start:row.p2Start,
+                p2End:row.p2End
+            }
+        }
+        const outRow = {...row};
+        if(groupMerge){
+            outRow.leader = groupMerge.leader;
+            outRow.team = groupMerge.team;
+            outRow.p1Start = groupMerge.p1Start;
+            outRow.p1TrainEnd = groupMerge.p1TrainEnd;
+            outRow.p1End = groupMerge.p1End;
+            outRow.p2Start = groupMerge.p2Start;
+            outRow.p2End = groupMerge.p2End;
+        }
+        res.push(outRow);
+    }
+    return res;
+}
+
+//把一维数组转成分组结构：[{corpName:"xxx", mines:[...]}]
+function groupByCorp(list){
+    const map = {};
+    for(let r of list){
+        if(!map[r.secondCorp]){
+            map[r.secondCorp] = {corpName: r.secondCorp, mines:[]};
+        }
+        map[r.secondCorp].mines.push(r);
+    }
+    return Object.values(map);
+}
+
+function render(){
+    const rawFilter = getFilteredData();
+    const data = applyGroupMerge(rawFilter);
+    const groupedList = groupByCorp(data);
+
+    const content = document.getElementById("ganttContent");
+    content.innerHTML = "";
+    if(data.length===0){
+        content.innerHTML = "<div style='padding:20px;color:#888'>筛选条件下无数据，请调整筛选</div>";
+        return;
+    }
+
+    //收集全部时间点，计算全局起止
+    let allDates = [];
+    data.forEach(d=>{
+        [d.p1Start,d.p1TrainEnd,d.p1End,d.p2Start,d.p2End].forEach(s=>{
+            const dt = parseDate(s);
+            if(dt) allDates.push(dt);
+        })
+    })
+    const minDate = new Date(Math.min(...allDates));
+    const maxDate = new Date(Math.max(...allDates));
+    const totalSpanDay = dayDiff(minDate,maxDate);
+    const nowDate = new Date();
+
+    //构建月份列表
+    const monthList = [];
+    let curMonth = new Date(minDate.getFullYear(), minDate.getMonth(),1);
+    while(curMonth <= maxDate){
+        const y = curMonth.getFullYear();
+        const m = curMonth.getMonth()+1;
+        const days = getMonthDayCount(y,m);
+        const monthStart = new Date(curMonth);
+        monthList.push({
+            y:y,
+            m:m,
+            startDate:monthStart,
+            days:days,
+            offsetDay: dayDiff(minDate,monthStart),
+            pct: (dayDiff(minDate,monthStart)/totalSpanDay)*100
+        })
+        curMonth.setMonth(curMonth.getMonth()+1);
+    }
+
+    //渲染表头
+    let headerHtml = `<div class="gantt-header">
+        <div class="label-col">二级企业｜三级矿山</div>`;
+    for(const mo of monthList){
+        const wPct = (mo.days / totalSpanDay)*100;
+        headerHtml += `<div class="time-cell" style="width:${wPct}%">${mo.y}/${mo.m}</div>`;
+    }
+    headerHtml += `</div>`;
+    content.innerHTML += headerHtml;
+
+    //循环渲染分组：先输出企业标题行，再输出下属矿山行
+    for(let g of groupedList){
+        //=====二级企业标题行（分组头，无进度条）=====
+        const corpRow = document.createElement("div");
+        corpRow.className = "gantt-row corp-group-row";
+        corpRow.innerHTML = `
+            <div class="row-label"><div>▶ ${g.corpName}</div></div>
+            <div class="bar-area"></div>
+        `;
+        content.appendChild(corpRow);
+
+        //=====下属矿山行，缩进显示，全部矿山渲染=====
+        for(const row of g.mines){
+            //根据负责人设置底色class
+            let bgClass = "";
+            if(row.leader === "张古强") bgClass = "bg-zhang";
+            else if(row.leader === "李峥") bgClass = "bg-li";
+            else if(row.leader === "马宇枭") bgClass = "bg-ma";
+
+            const htmlRow = document.createElement("div");
+            htmlRow.className = "gantt-row "+bgClass;
+            htmlRow.innerHTML += `
+            <div class="row-label mine-indent">
+                <div>▪ ${row.mine||"-"}</div>
+                <div>📍${row.location||""}｜👤${row.leader}｜👥${row.team}</div>
+            </div>
+            <div class="bar-area"></div>
+            `;
+            const barArea = htmlRow.querySelector(".bar-area");
+
+            //绘制垂直辅助线
+            for(const mo of monthList){
+                const line = document.createElement("div");
+                line.className="month-grid-line";
+                line.style.left = mo.pct + "%";
+                barArea.appendChild(line);
+            }
+
+            const s1s = parseDate(row.p1Start);
+            const s1e = parseDate(row.p1TrainEnd);
+            const s2s = parseDate(row.p1TrainEnd);
+            const s2e = parseDate(row.p1End);
+            const s3s = parseDate(row.p2Start);
+            const s3e = parseDate(row.p2End);
+
+            // =========【双模式：优先使用手动填报百分比；为空则按日期自动计算】=========
+            let donePct = 0;
+            if(row.manuallyPercent !== "" && !isNaN(Number(row.manuallyPercent))){
+                donePct = Number(row.manuallyPercent);
+                donePct = Math.max(0,Math.min(100,donePct));
+            }else if(s1s && s3e){
+                const totalMs = s3e.getTime() - s1s.getTime();
+                if(nowDate >= s3e){
+                    donePct = 100;
+                }else if(nowDate > s1s){
+                    donePct = Math.min(100,Math.round(((nowDate.getTime()-s1s.getTime()) / totalMs)*100));
+                }else{
+                    donePct = 0;
+                }
+            }
+
+            if(s1s && s3e){
+                // 顶部总进度条DOM
+                const progressWrap = document.createElement("div");
+                progressWrap.className = "progress-wrap";
+                progressWrap.innerHTML = `
+                    <div class="progress-bg">
+                        <div class="progress-done" style="width:${donePct}%"></div>
+                    </div>
+                    <span class="progress-text">完成${donePct}%</span>
+                `;
+                barArea.appendChild(progressWrap);
+            }
+
+            const tipText = `二级企业：${row.secondCorp}
+矿山：${row.mine}
+地理位置：${row.location}
+负责人：${row.leader}
+团队：${row.team}
+【第一段‑培训期】${row.p1Start} ~ ${row.p1TrainEnd}
+【第二段‑一阶段实施】${row.p1TrainEnd} ~ ${row.p1End}
+【第三段‑二阶段】${row.p2Start} ~ ${row.p2End}
+当前完成进度：${donePct}%`;
+
+            //段1 培训
+            if(s1s && s1e){
+                const leftPct = (dayDiff(minDate, s1s)/totalSpanDay)*100;
+                const wPct = (dayDiff(s1s,s1e)/totalSpanDay)*100;
+                const seg1 = document.createElement("div");
+                seg1.className = "seg-bar seg1";
+                seg1.style.left = leftPct+"%";
+                seg1.style.width = wPct+"%";
+                seg1.innerText="培训";
+                seg1.dataset.tip = tipText;
+                barArea.appendChild(seg1);
+            }
+            //段2 一阶段实施
+            if(s2s && s2e){
+                const leftPct = (dayDiff(minDate, s2s)/totalSpanDay)*100;
+                const wPct = (dayDiff(s2s,s2e)/totalSpanDay)*100;
+                const seg2 = document.createElement("div");
+                seg2.className = "seg-bar seg2";
+                seg2.style.left = leftPct+"%";
+                seg2.style.width = wPct+"%";
+                seg2.innerText="一阶段实施";
+                seg2.dataset.tip = tipText;
+                barArea.appendChild(seg2);
+            }
+            //段3 二阶段
+            if(s3s && s3e){
+                const leftPct = (dayDiff(minDate, s3s)/totalSpanDay)*100;
+                const wPct = (dayDiff(s3s,s3e)/totalSpanDay)*100;
+                const seg3 = document.createElement("div");
+                seg3.className = "seg-bar seg3";
+                seg3.style.left = leftPct+"%";
+                seg3.style.width = wPct+"%";
+                seg3.innerText="二阶段";
+                seg3.dataset.tip = tipText;
+                barArea.appendChild(seg3);
+            }
+
+            htmlRow.addEventListener('mousemove',(e)=>{
+                const target = e.target.closest(".seg-bar");
+                if(target){
+                    tooltipDom.style.opacity = "1";
+                    tooltipDom.innerText = target.dataset.tip;
+                    tooltipDom.style.left = (e.pageX+12)+"px";
+                    tooltipDom.style.top = (e.pageY+12)+"px";
+                }
+            })
+            htmlRow.addEventListener('mouseleave',()=>{
+                tooltipDom.style.opacity = "0";
+            })
+            content.appendChild(htmlRow);
+        }
+    }
+}
+
+// ==========编辑表格相关逻辑 ==========
+function renderEditTable(){
+    editTbody.innerHTML = "";
+    projectData.forEach((item,idx)=>{
+        const tr = document.createElement("tr");
+        tr.innerHTML = `
+        <td><input type="text" data-idx="${idx}" data-key="secondCorp" value="${item.secondCorp||''}"></td>
+        <td><input type="text" data-idx="${idx}" data-key="mine" value="${item.mine||''}"></td>
+        <td><input type="text" data-idx="${idx}" data-key="location" value="${item.location||''}"></td>
+        <td><input type="text" data-idx="${idx}" data-key="leader" value="${item.leader||''}"></td>
+        <td><input type="text" data-idx="${idx}" data-key="team" value="${item.team||''}"></td>
+        <td><input type="text" data-idx="${idx}" data-key="p1Start" value="${item.p1Start||''}" placeholder="例：2026.9.15"></td>
+        <td><input type="text" data-idx="${idx}" data-key="p1TrainEnd" value="${item.p1TrainEnd||''}"></td>
+        <td><input type="text" data-idx="${idx}" data-key="p1End" value="${item.p1End||''}"></td>
+        <td><input type="text" data-idx="${idx}" data-key="p2Start" value="${item.p2Start||''}"></td>
+        <td><input type="text" data-idx="${idx}" data-key="p2End" value="${item.p2End||''}"></td>
+        <td><input type="text" data-idx="${idx}" data-key="manuallyPercent" value="${item.manuallyPercent||''}" placeholder="0‑100，留空自动计算"></td>
+        `;
+        editTbody.appendChild(tr);
+    })
+}
+
+// 读取表格输入框更新内存数据
+function readEditToData(){
+    const inputs = editTbody.querySelectorAll("input");
+    inputs.forEach(inp=>{
+        const idx = Number(inp.dataset.idx);
+        const key = inp.dataset.key;
+        projectData[idx][key] = inp.value.trim();
+    })
+}
+
+//弹窗事件
+btnOpenEdit.onclick = ()=>{
+    modalMask.style.display = "block";
+    renderEditTable();
+}
+btnCloseModal.onclick = ()=>{
+    modalMask.style.display = "none";
+}
+btnApply.onclick = ()=>{
+    readEditToData();
+    initSelectOptions();
+    render();
+    alert("已将表格修改应用至甘特图");
+}
+btnResetData.onclick = ()=>{
+    projectData = JSON.parse(JSON.stringify(originProjectData));
+    renderEditTable();
+    initSelectOptions();
+    render();
+    alert("已恢复原始数据");
+}
+btnDownloadJson.onclick = ()=>{
+    const jsonStr = JSON.stringify(projectData,null,2);
+    const blob = new Blob([jsonStr],{type:"application/json"});
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download="图纸云_甘特图数据备份.json";
+    a.click();
+}
+
+//导出PNG
+btnExport.onclick = async ()=>{
+    if(typeof html2canvas === "undefined"){
+        alert("未加载截图库，请检查网络，筛选功能不受影响");
+        return;
+    }
+    try{
+        btnExport.innerText="生成图片中...";
+        const wrap = document.getElementById("ganttWrap");
+        const canvas = await html2canvas(wrap,{scale:1.2,useCORS:true});
+        const link = document.createElement("a");
+        link.download="图纸云甘特图_"+new Date().toLocaleDateString().replace(/\//g,"-")+".png";
+        link.href = canvas.toDataURL("image/png");
+        link.click();
+        btnExport.innerText="导出当前视图PNG图片";
+    }catch(err){
+        console.error(err);
+        alert("导出失败："+err.message);
+        btnExport.innerText="导出当前视图PNG图片";
+    }
+}
+
+selCorp.onchange = render;
+selLeader.onchange = render;
+btnReset.onclick = ()=>{
+    selCorp.value="";
+    selLeader.value="";
+    render();
+}
+
+initSelectOptions();
+render();
+
+// ========== 数据同步逻辑 ==========
+// 优先 fetch 同目录 data.json（Gitee Pages 部署后同源可访问）
+// 失败时用 HTML 内硬编码的 originProjectData 兜底
+async function loadData() {
+    const syncText = document.getElementById('syncText');
+    try {
+        syncText.innerText = '正在从服务器拉取最新数据...';
+        // 加时间戳防缓存
+        const res = await fetch('./data.json?t=' + Date.now());
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const newData = await res.json();
+        if (Array.isArray(newData) && newData.length > 0) {
+            projectData = JSON.parse(JSON.stringify(newData));
+            initSelectOptions();
+            render();
+            const syncTime = new Date().toLocaleString('zh-CN');
+            syncText.innerText = '✓ 数据已同步（来源：data.json）｜最后同步：' + syncTime + '｜3小时自动刷新';
+        } else {
+            throw new Error('数据为空');
+        }
+    } catch (err) {
+        const syncTime = new Date().toLocaleString('zh-CN');
+        syncText.innerText = '⚠ 拉取data.json失败（' + err.message + '），使用页面内置数据｜最后同步：' + syncTime + '｜3小时自动刷新';
+    }
+}
+
+// 页面加载即拉取最新数据
+loadData();
+
+// 3小时自动刷新整页（10800000ms = 3小时）
+setInterval(() => {
+    location.reload();
+}, 3 * 60 * 60 * 1000);
+
+// 手动刷新按钮
+document.getElementById('btnForceRefresh').onclick = () => {
+    location.reload();
+};
+</script>
+</body>
+</html>
