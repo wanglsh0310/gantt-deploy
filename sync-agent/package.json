@@ -1,0 +1,16 @@
+{
+  "name": "gantt-sync-agent",
+  "version": "1.0.0",
+  "description": "抓取金山文档在线表格数据，更新甘特图HTML。可迁移到其他有CodeBuddy的机器。",
+  "private": true,
+  "type": "commonjs",
+  "scripts": {
+    "install:browser": "playwright install chromium",
+    "fetch": "node fetch-gantt-data.js",
+    "login": "node login-once.js"
+  },
+  "dependencies": {
+    "ali-oss": "^6.23.0",
+    "playwright": "^1.48.0"
+  }
+}

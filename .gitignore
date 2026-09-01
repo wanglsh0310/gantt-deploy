@@ -15,4 +15,9 @@ deploy-config.json
 .DS_Store
 Thumbs.db
 *.log
-sync-agent/**
+# sync-agent：保留脚本（便于迁移），排除依赖/登录态/运行产物
+sync-agent/node_modules/
+sync-agent/chrome-profile/
+sync-agent/fetch-result.json
+sync-agent/*.log
+sync-agent/package-lock.json
