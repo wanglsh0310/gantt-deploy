@@ -86,7 +86,7 @@
 </head>
 <body>
     <div class="container">
-        <h2>图纸云服务推广实施甘特图</h2>
+        <h2>中国中煤图纸云服务推广实施过程控制管理</h2>
         <div id="syncStatus" style="margin-bottom:8px;padding:6px 12px;background:#e8f4fd;border:1px solid #b8d8e8;border-radius:4px;font-size:12px;color:#2b7bce;display:flex;justify-content:space-between;align-items:center;">
             <span id="syncText">数据同步中...</span>
             <button id="btnForceRefresh" style="padding:3px 10px;font-size:11px;background:#2b7bce;color:#fff;border:none;border-radius:3px;cursor:pointer;">立即刷新</button>
@@ -106,7 +106,7 @@
             </div>
             <button id="btnReset">重置筛选</button>
             <button id="btnExport">导出当前视图PNG图片</button>
-            <button id="btnOpenEdit">打开数据编辑面板</button>
+            <!-- <button id="btnOpenEdit">打开数据编辑面板</button> -->
             <div style="margin-left:20px;font-size:12px;display:flex;gap:14px;align-items:center;">
                 <span><span style="display:inline-block;width:14px;height:14px;background:#e6f0ff;border:1px solid #ccc;"></span> 张古强组</span>
                 <span><span style="display:inline-block;width:14px;height:14px;background:#fff8e6;border:1px solid #ccc;"></span> 李峥组</span>
@@ -685,7 +685,7 @@ const selCorp = document.getElementById("selCorp");
 const selLeader = document.getElementById("selLeader");
 const btnReset = document.getElementById("btnReset");
 const btnExport = document.getElementById("btnExport");
-const btnOpenEdit = document.getElementById("btnOpenEdit");
+// const btnOpenEdit = document.getElementById("btnOpenEdit");
 const modalMask = document.getElementById("modalMask");
 const editTbody = document.getElementById("editTbody");
 const btnApply = document.getElementById("btnApply");
@@ -958,12 +958,13 @@ function render(){
             }
 
             htmlRow.addEventListener('mousemove',(e)=>{
+                console.log(e)
                 const target = e.target.closest(".seg-bar");
                 if(target){
                     tooltipDom.style.opacity = "1";
                     tooltipDom.innerText = target.dataset.tip;
-                    tooltipDom.style.left = (e.pageX+12)+"px";
-                    tooltipDom.style.top = (e.pageY+12)+"px";
+                    tooltipDom.style.left = (e.pageX+0)+"px";
+                    tooltipDom.style.top = (e.pageY-140)+"px";
                 }
             })
             htmlRow.addEventListener('mouseleave',()=>{
@@ -1007,10 +1008,10 @@ function readEditToData(){
 }
 
 //弹窗事件
-btnOpenEdit.onclick = ()=>{
-    modalMask.style.display = "block";
-    renderEditTable();
-}
+// btnOpenEdit.onclick = ()=>{
+//     modalMask.style.display = "block";
+//     renderEditTable();
+// }
 btnCloseModal.onclick = ()=>{
     modalMask.style.display = "none";
 }
